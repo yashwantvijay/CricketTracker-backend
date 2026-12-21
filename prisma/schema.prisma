@@ -1,0 +1,277 @@
+// Provisional model for review. Do not apply a migration until the schema is finalized.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PrimaryRole {
+  BATSMAN
+  BOWLER
+  ALL_ROUNDER
+  WICKETKEEPER
+}
+
+enum BattingStyle {
+  RIGHT_HANDED
+  LEFT_HANDED
+}
+
+enum BowlingStyle {
+  RIGHT_ARM_FAST
+  LEFT_ARM_FAST
+  RIGHT_ARM_MEDIUM
+  LEFT_ARM_MEDIUM
+  OFF_SPIN
+  LEG_SPIN
+  OTHER
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum SessionStatus {
+  DRAFT
+  COMPLETED
+}
+
+enum DrillCategory {
+  BOWLING
+  BATTING
+  FIELDING
+}
+
+enum BowlingMode {
+  SUMMARY
+  BALL_BY_BALL
+}
+
+enum TargetResult {
+  ON_TARGET
+  OFF_TARGET
+}
+
+enum DeliveryQuality {
+  GOOD
+  LOOSE
+  BAD
+}
+
+enum FieldingType {
+  CATCHING
+  GROUND_FIELDING
+  THROWING
+}
+
+enum PlanEnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  ABANDONED
+}
+
+model User {
+  id               String            @id @default(uuid()) @db.Uuid
+  email            String            @unique @db.VarChar(320)
+  passwordHash     String            @db.VarChar(255)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  profile          PlayerProfile?
+  refreshTokens    RefreshToken[]
+  sessions         PracticeSession[]
+  drillDefinitions DrillDefinition[]
+  planEnrollments  PlanEnrollment[]
+
+  @@index([createdAt])
+}
+
+model PlayerProfile {
+  userId               String        @id @db.Uuid
+  displayName          String        @db.VarChar(80)
+  primaryRole          PrimaryRole?
+  battingStyle         BattingStyle?
+  bowlingStyle         BowlingStyle?
+  skillLevel           SkillLevel?
+  trainingDaysPerWeek  Int?
+  dailyTrainingMinutes Int?
+  createdAt            DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime      @updatedAt @db.Timestamptz(3)
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  familyId     String    @db.Uuid
+  tokenHash    String    @unique @db.Char(64)
+  expiresAt    DateTime  @db.Timestamptz(3)
+  revokedAt    DateTime? @db.Timestamptz(3)
+  replacedById String?   @db.Uuid
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId, revokedAt])
+  @@index([expiresAt])
+}
+
+model PracticeSession {
+  id              String        @id @default(uuid()) @db.Uuid
+  userId          String        @db.Uuid
+  practiceDate    DateTime      @db.Date
+  durationMinutes Int?
+  notes           String?       @db.VarChar(2000)
+  status          SessionStatus @default(DRAFT)
+  completedAt     DateTime?     @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  drills          Drill[]
+
+  @@index([userId, practiceDate(sort: Desc), id])
+  @@index([userId, status, practiceDate(sort: Desc)])
+}
+
+model DrillDefinition {
+  id          String        @id @default(uuid()) @db.Uuid
+  systemKey   String?       @unique @db.VarChar(80)
+  ownerId     String?       @db.Uuid
+  name        String        @db.VarChar(120)
+  category    DrillCategory
+  description String?       @db.VarChar(1000)
+  difficulty  SkillLevel?
+  isSystem    Boolean       @default(false)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+  owner       User?         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  drills      Drill[]
+  planExercises TrainingPlanExercise[]
+
+  @@index([category, isSystem, difficulty])
+  @@index([ownerId, category])
+}
+
+model Drill {
+  id                String            @id @default(uuid()) @db.Uuid
+  sessionId         String            @db.Uuid
+  drillDefinitionId String?           @db.Uuid
+  category          DrillCategory
+  name              String            @db.VarChar(120)
+  bowlingMode       BowlingMode?
+  fieldingType      FieldingType?
+  totalBalls        Int?
+  onTargetBalls     Int?
+  goodBalls         Int?
+  looseBalls        Int?
+  badBalls          Int?
+  ballsFaced        Int?
+  goodShots         Int?
+  looseShots        Int?
+  badShots          Int?
+  noShotBalls       Int?
+  dismissals        Int?
+  attempts          Int?
+  successes         Int?
+  failures          Int?
+  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @db.Timestamptz(3)
+  session           PracticeSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  definition        DrillDefinition?  @relation(fields: [drillDefinitionId], references: [id], onDelete: SetNull)
+  deliveries        BowlingDelivery[]
+
+  @@index([sessionId, category])
+  @@index([drillDefinitionId])
+}
+
+model BowlingDelivery {
+  id             String          @id @default(uuid()) @db.Uuid
+  drillId        String          @db.Uuid
+  deliveryNumber Int
+  targetResult   TargetResult
+  quality        DeliveryQuality
+  notes          String?         @db.VarChar(500)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  drill          Drill           @relation(fields: [drillId], references: [id], onDelete: Cascade)
+
+  @@unique([drillId, deliveryNumber])
+  @@index([drillId, deliveryNumber])
+}
+
+model TrainingPlan {
+  id              String            @id @default(uuid()) @db.Uuid
+  code            String            @unique @db.VarChar(80)
+  title           String            @db.VarChar(120)
+  level           SkillLevel
+  durationWeeks   Int
+  sessionsPerWeek Int
+  focus           String            @db.VarChar(1000)
+  isSystem        Boolean           @default(true)
+  isPublished     Boolean           @default(true)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  days            TrainingPlanDay[]
+  enrollments     PlanEnrollment[]
+
+  @@index([isPublished, level])
+}
+
+model TrainingPlanDay {
+  id        String                 @id @default(uuid()) @db.Uuid
+  planId    String                 @db.Uuid
+  dayNumber Int
+  title     String                 @db.VarChar(120)
+  description String?              @db.VarChar(1000)
+  isRestDay Boolean                @default(false)
+  plan      TrainingPlan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  exercises TrainingPlanExercise[]
+
+  @@unique([planId, dayNumber])
+}
+
+model TrainingPlanExercise {
+  id              String             @id @default(uuid()) @db.Uuid
+  dayId           String             @db.Uuid
+  order           Int
+  name            String             @db.VarChar(120)
+  description     String?            @db.VarChar(1000)
+  durationMinutes Int?
+  targetRepetitions Int?
+  instructions    String?             @db.VarChar(1000)
+  category        DrillCategory?
+  drillDefinitionId String?           @db.Uuid
+  day             TrainingPlanDay    @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  definition      DrillDefinition?    @relation(fields: [drillDefinitionId], references: [id], onDelete: Restrict)
+  progress        ExerciseProgress[]
+
+  @@unique([dayId, order])
+}
+
+model PlanEnrollment {
+  id          String               @id @default(uuid()) @db.Uuid
+  userId      String               @db.Uuid
+  planId      String               @db.Uuid
+  status      PlanEnrollmentStatus @default(ACTIVE)
+  startedAt   DateTime             @default(now()) @db.Timestamptz(3)
+  completedAt DateTime?            @db.Timestamptz(3)
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan        TrainingPlan         @relation(fields: [planId], references: [id], onDelete: Restrict)
+  progress    ExerciseProgress[]
+
+  @@index([userId, status, startedAt(sort: Desc)])
+  @@index([planId, userId])
+}
+
+model ExerciseProgress {
+  id           String               @id @default(uuid()) @db.Uuid
+  enrollmentId String               @db.Uuid
+  exerciseId   String               @db.Uuid
+  completedAt  DateTime?            @db.Timestamptz(3)
+  enrollment   PlanEnrollment       @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  exercise     TrainingPlanExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, exerciseId])
+  @@index([exerciseId])
+}

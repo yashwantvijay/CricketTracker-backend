@@ -1,0 +1,98 @@
+@baseUrl = http://localhost:3000/api/v1
+@accessToken = paste-access-token-here
+@refreshToken = paste-refresh-token-here
+@sessionId = 00000000-0000-4000-8000-000000000001
+@planId = 00000000-0000-4000-8000-000000000002
+@enrollmentId = 00000000-0000-4000-8000-000000000003
+@exerciseId = 00000000-0000-4000-8000-000000000004
+
+### Process health (does not test PostgreSQL)
+GET http://localhost:3000/healthz
+
+### Register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{"displayName":"Aarav Mehta","email":"aarav@example.com","password":"practice123"}
+
+### Login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email":"aarav@example.com","password":"practice123"}
+
+### Current player
+GET {{baseUrl}}/profile/me
+Authorization: Bearer {{accessToken}}
+
+### Update player profile
+PUT {{baseUrl}}/profile/me
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"displayName":"Aarav Mehta","primaryRole":"All-rounder","battingStyle":"Right-handed","bowlingStyle":"Right-arm medium","skillLevel":"Intermediate","trainingDays":4,"trainingMinutes":60}
+
+### Create a bowling draft
+POST {{baseUrl}}/sessions
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"date":"2026-11-06","durationMinutes":45,"notes":"Net practice","status":"DRAFT","drills":[{"category":"BOWLING","mode":"SUMMARY","name":"Good length line","totalBalls":0,"onTargetBalls":0,"goodBalls":0,"looseBalls":0,"badBalls":0}]}
+
+### Create a completed batting session
+POST {{baseUrl}}/sessions
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"date":"2026-11-06","durationMinutes":45,"status":"COMPLETED","drills":[{"category":"BATTING","name":"Front foot drives","ballsFaced":10,"goodShots":4,"looseShots":3,"badShots":1,"noShotBalls":2,"dismissals":0}]}
+
+### List and filter sessions
+GET {{baseUrl}}/sessions?page=1&pageSize=20&from=2026-11-01&to=2026-11-30&category=BOWLING&sort=practiceDate&order=desc
+Authorization: Bearer {{accessToken}}
+
+### Get a session
+GET {{baseUrl}}/sessions/{{sessionId}}
+Authorization: Bearer {{accessToken}}
+
+### Complete a saved draft
+POST {{baseUrl}}/sessions/{{sessionId}}/complete
+Authorization: Bearer {{accessToken}}
+
+### Analytics overview
+GET {{baseUrl}}/analytics/overview?from=2026-11-01&to=2026-11-30&groupBy=week
+Authorization: Bearer {{accessToken}}
+
+### Drill library
+GET {{baseUrl}}/drills?page=1&pageSize=20&category=BOWLING
+Authorization: Bearer {{accessToken}}
+
+### Training plans
+GET {{baseUrl}}/training-plans?page=1&pageSize=20&level=BEGINNER
+Authorization: Bearer {{accessToken}}
+
+### Start a plan
+POST {{baseUrl}}/training-plans/{{planId}}/start
+Authorization: Bearer {{accessToken}}
+
+### Current plan
+GET {{baseUrl}}/training-plans/current
+Authorization: Bearer {{accessToken}}
+
+### Complete an exercise for a specific enrollment
+PATCH {{baseUrl}}/plan-exercises/{{exerciseId}}/progress
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"enrollmentId":"{{enrollmentId}}","completed":true}
+
+### Rotate refresh token
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{"refreshToken":"{{refreshToken}}"}
+
+### Request password recovery (explicitly unconfigured until an email provider is integrated)
+POST {{baseUrl}}/auth/forgot-password
+Content-Type: application/json
+
+{"email":"aarav@example.com"}
