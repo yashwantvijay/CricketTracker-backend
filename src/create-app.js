@@ -15,8 +15,7 @@ import { createDrillRouter } from './modules/drills/drill.routes.js';
 import { createTrainingRouter } from './modules/training/training.routes.js';
 import { createExerciseProgressRouter } from './modules/training/exercise-progress.routes.js';
 
-export function createApp({ services, config, logger }) {
-  const app = express();
+export function createApp({ app = express(), services, config, logger }) {
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
   app.use(helmet());
