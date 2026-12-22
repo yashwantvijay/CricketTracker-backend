@@ -3,7 +3,7 @@ import { loadConfig } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createPrismaClient } from './db/prisma.js';
 import { createServices } from './modules/services.js';
-import { createApp } from './app.js';
+import { createApp } from './create-app.js';
 
 // A module-level client is reused while a serverless instance remains warm.
 // Prisma connects lazily on the first query in the Function runtime.
